@@ -95,6 +95,11 @@ export interface SourceList {
    * DefaultSyncMinutes applies to sources without their own sync_minutes.
    */
   default_sync_minutes: number /* int */
+  /**
+   * CommandsAvailable says the WhatsApp "#" commands are set up on this server; a source with commands on then
+   * also sends (see sources.CanSend).
+   */
+  commands_available: boolean
 }
 export interface CreateSourceRequest {
   name: string
@@ -103,6 +108,10 @@ export interface CreateSourceRequest {
   provider_id?: number /* int64 */
   sync_minutes?: number /* int */
   instructions?: string
+  /**
+   * Commands false opts a WhatsApp source out of the owner's "#" commands; it is on when left out.
+   */
+  commands?: boolean
 }
 export interface UpdateSourceRequest {
   name?: string
@@ -112,6 +121,7 @@ export interface UpdateSourceRequest {
   sync_minutes?: number /* int */
   clear_sync_minutes?: boolean
   instructions?: string
+  commands?: boolean
 }
 export interface TaskDetail {
   task: tasks.Task

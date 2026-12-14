@@ -1,6 +1,6 @@
 # Fidus
 
-A self-hosted personal assistant that reads your WhatsApp, Telegram and Gmail, turns what matters into tasks and memory facts for you to review, and reports to you through your own Telegram bot. It only reads: it never sends, deletes or marks anything as read in your accounts.
+A self-hosted personal assistant that reads your WhatsApp, Telegram and Gmail, turns what matters into tasks and memory facts for you to review, and reports to you through your own Telegram bot. It only reads: it never sends, deletes or marks anything as read in your accounts. The one opt-in exception is the WhatsApp `#` commands you type yourself (see below).
 
 Everything runs in Docker on your own machine: one Go service with its web app, a local `whisper` service for voice notes, and a runner for Claude Code. The only data that leaves it goes to the model providers you configure as agents (for example OpenRouter for personal sources and Claude for work ones).
 
@@ -20,6 +20,17 @@ Everything runs in Docker on your own machine: one Go service with its web app, 
 - **Modes:** situations you switch on and off (a support rotation, exam week, a trip). While one is on, its text goes to every agent, or only to the agent you chose. Switch them in the app or with `/modes` in your bot.
 - **Memory compaction:** once a day, when an agent's confirmed facts pass 6,000 characters, it proposes merging facts that repeat each other. A merge must keep every number and quoted name; confirming it replaces the originals.
 - **Outputs:** your own Telegram bot gets the scheduled summary, alerts when a source breaks, reminders two hours before a deadline and each new proposal with Accept/Discard buttons. It answers `/status`, `/run`, `/allow`, `/modes` and `/help`, and asks Done/Not yet for tasks that are probably done.
+- **WhatsApp `#` commands (optional):** type these yourself in any chat, replying to a message or as the caption of a photo or video. They are the one thing Fidus sends from your WhatsApp, only into that chat and only for your own messages; nobody else's `#` message and no agent can trigger them.
+
+  | Command | Does |
+  |---|---|
+  | `#s` | photo, GIF or video → sticker (videos: up to 6 s, animated) |
+  | `#ss`, `#ss 2-6` | video with sound → sound sticker (default first 6 s, at most 10 s). On a photo, GIF or silent video it asks for a sound: within 5 minutes reply `#ss` to an audio, voice note or video. |
+  | `#a`, `#a 5-12` | audio or video → voice note (first 15 s, or those seconds; at most 30 s) |
+  | `#k name`, `#k name 5-12` | keep that audio as a sound called *name* |
+  | `#p name` / `#p` | send a kept sound as a voice note / list the kept sounds |
+
+  Your command gets ⏳ while it works, ❌ if it fails (the reason is in `docker compose logs assistant`) and ✅ when a sound is kept. To turn them on, run `docker compose up -d --build converter` and set `ASSISTANT_CONVERTER_URL=http://converter:8080`. The `converter` service is the same binary plus ffmpeg (`docker build --target converter`), with no secrets and only an internal network. Kept sounds live in the data volume under `sounds/`. Each WhatsApp source answers commands unless you turn off **Answer my # commands** when you set it up or edit it; the Sources page says which ones answer, and every other source stays read-only.
 
 ## Running it with Docker Compose
 

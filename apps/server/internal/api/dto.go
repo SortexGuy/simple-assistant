@@ -106,6 +106,9 @@ type SourceList struct {
 	Sources []sources.Source `json:"sources"`
 	// DefaultSyncMinutes applies to sources without their own sync_minutes.
 	DefaultSyncMinutes int `json:"default_sync_minutes"`
+	// CommandsAvailable says the WhatsApp "#" commands are set up on this server; a source with commands on then
+	// also sends (see sources.CanSend).
+	CommandsAvailable bool `json:"commands_available"`
 }
 
 type CreateSourceRequest struct {
@@ -115,6 +118,8 @@ type CreateSourceRequest struct {
 	ProviderID   *int64       `json:"provider_id,omitempty" binding:"omitempty,min=1"`
 	SyncMinutes  *int         `json:"sync_minutes,omitempty" binding:"omitempty,min=1,max=1440"`
 	Instructions string       `json:"instructions,omitempty" binding:"max=2000"`
+	// Commands false opts a WhatsApp source out of the owner's "#" commands; it is on when left out.
+	Commands *bool `json:"commands,omitempty"`
 }
 
 type UpdateSourceRequest struct {
@@ -125,6 +130,7 @@ type UpdateSourceRequest struct {
 	SyncMinutes      *int    `json:"sync_minutes,omitempty" binding:"omitempty,min=1,max=1440"`
 	ClearSyncMinutes bool    `json:"clear_sync_minutes,omitempty"`
 	Instructions     *string `json:"instructions,omitempty" binding:"omitempty,max=2000"`
+	Commands         *bool   `json:"commands,omitempty"`
 }
 
 type TaskDetail struct {

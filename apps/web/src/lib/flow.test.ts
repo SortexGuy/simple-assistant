@@ -21,6 +21,7 @@ const source = (id: number, name: string, provider_id: number | null, enabled = 
   enabled,
   provider_id,
   instructions: '',
+  commands: false,
   sync_minutes: null,
   filter_mode: 'all',
   selected_chats: 0,

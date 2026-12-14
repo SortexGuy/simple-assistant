@@ -2,7 +2,17 @@ import { Eye, Link2, MessagesSquare, Pencil, Plus, RefreshCw, Trash2, Unplug } f
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError, type Source } from '@/api/client'
-import { useConnectSource, useDefaultSync, useDeleteSource, useDisconnectSource, useProviders, useSources, useSyncSource, useUpdateSource } from '@/api/queries'
+import {
+  useCommandsAvailable,
+  useConnectSource,
+  useDefaultSync,
+  useDeleteSource,
+  useDisconnectSource,
+  useProviders,
+  useSources,
+  useSyncSource,
+  useUpdateSource,
+} from '@/api/queries'
 import { BrandIcon, BrandTile } from '@/components/brand/Brand'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ChatsDialog } from '@/components/sources/ChatsDialog'
@@ -20,6 +30,7 @@ import { useToast } from '@/components/ui/toast-context'
 import { agentBrand } from '@/lib/agents'
 import { minutesLabel } from '@/lib/intervals'
 import { redirect } from '@/lib/redirect'
+import { sends } from '@/lib/sends'
 
 const COLS = 'grid-cols-[minmax(200px,1.3fr)_minmax(170px,1fr)_minmax(170px,1fr)_150px_140px_168px]'
 
@@ -48,6 +59,7 @@ function SourceRow({
   const sync = useSyncSource()
   const disconnect = useDisconnectSource()
   const defaultSync = useDefaultSync()
+  const answers = sends(source, useCommandsAvailable())
   const toast = useToast()
   const failed = () => toast.show('Could not save the source.', { tone: 'error' })
   const agent = providers.data?.find((p) => p.id === source.provider_id)
@@ -57,7 +69,10 @@ function SourceRow({
         <BrandTile brand={source.kind} size={36} />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-[15px] font-medium">{source.name}</span>
-          <span className="truncate text-[12.5px] text-muted">{SOURCE_KINDS[source.kind].label}</span>
+          <span className="truncate text-[12.5px] text-muted">
+            {SOURCE_KINDS[source.kind].label}
+            {answers && ' · answers your # commands'}
+          </span>
         </span>
       </div>
       {source.status === 'disconnected' ? (

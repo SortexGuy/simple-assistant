@@ -20,6 +20,17 @@ COPY --from=web /src/apps/web/dist ./internal/web/dist/app
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/assistant ./cmd/assistant \
     && mkdir -p /out/data
 
+# The converter for the owner's WhatsApp "#" commands: the same binary plus ffmpeg, which the distroless image
+# below doesn't have. Build it with --target converter (compose does); the default target stays the app.
+FROM debian:bookworm-slim AS converter
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 --no-create-home converter
+COPY --from=server /out/assistant /assistant
+USER converter
+EXPOSE 8080
+ENTRYPOINT ["/assistant"]
+CMD ["convert"]
+
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=server /out/assistant /assistant
 COPY --from=server --chown=nonroot:nonroot /out/data /data

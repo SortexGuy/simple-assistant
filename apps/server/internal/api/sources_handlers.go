@@ -101,6 +101,8 @@ func sourceFailed(c *gin.Context, err error) {
 		fail(c, http.StatusUnprocessableEntity, "an enabled source needs a provider")
 	case errors.Is(err, sources.ErrUnknownProvider):
 		fail(c, http.StatusUnprocessableEntity, "unknown provider")
+	case errors.Is(err, sources.ErrCannotSend):
+		fail(c, http.StatusUnprocessableEntity, "only WhatsApp sources can answer commands")
 	case errors.Is(err, sources.ErrBadInterval):
 		fail(c, http.StatusUnprocessableEntity, "sync interval must be 1 to 1440 minutes")
 	case errors.Is(err, sources.ErrUnknownChat):
@@ -116,7 +118,7 @@ func (h *handlers) listSources(c *gin.Context) {
 		internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, SourceList{Sources: list, DefaultSyncMinutes: int(h.d.DefaultSync / time.Minute)})
+	c.JSON(http.StatusOK, SourceList{Sources: list, DefaultSyncMinutes: int(h.d.DefaultSync / time.Minute), CommandsAvailable: h.d.CommandsAvailable})
 }
 
 func (h *handlers) createSource(c *gin.Context) {
@@ -127,6 +129,7 @@ func (h *handlers) createSource(c *gin.Context) {
 	}
 	s, err := h.d.Sources.Create(c.Request.Context(), sources.New{
 		Name: req.Name, Kind: req.Kind, Enabled: req.Enabled, ProviderID: req.ProviderID, SyncMinutes: req.SyncMinutes, Instructions: req.Instructions,
+		Commands: req.Commands,
 	})
 	if err != nil {
 		sourceFailed(c, err)
@@ -148,6 +151,7 @@ func (h *handlers) updateSource(c *gin.Context) {
 	s, err := h.d.Sources.Update(c.Request.Context(), id, sources.Patch{
 		Name: req.Name, Enabled: req.Enabled, ProviderID: req.ProviderID, ClearProvider: req.ClearProvider,
 		SyncMinutes: req.SyncMinutes, ClearSyncMinutes: req.ClearSyncMinutes, Instructions: req.Instructions,
+		Commands: req.Commands,
 	})
 	if err != nil {
 		sourceFailed(c, err)

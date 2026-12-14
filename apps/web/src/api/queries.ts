@@ -14,6 +14,7 @@ export const keys = {
   chats: (id: number) => ['sources', id, 'chats'] as const,
   link: (id: number) => ['sources', id, 'link'] as const,
   defaultSync: ['default-sync'] as const,
+  commandsAvailable: ['commands-available'] as const,
   outputs: ['outputs'] as const,
   outputLink: (id: number) => ['outputs', id, 'link'] as const,
   activity: ['activity'] as const,
@@ -256,6 +257,7 @@ export function useSources() {
     queryFn: async ({ signal }) => {
       const r = await api.listSources(signal)
       client.setQueryData(keys.defaultSync, r.default_sync_minutes)
+      client.setQueryData(keys.commandsAvailable, r.commands_available)
       return r.sources
     },
   })
@@ -264,6 +266,11 @@ export function useSources() {
 // useDefaultSync is the server's interval for sources without their own; useSources fills it in.
 export function useDefaultSync() {
   return useQuery<number>({ queryKey: keys.defaultSync, queryFn: () => Promise.reject(new Error('filled by useSources')), enabled: false }).data
+}
+
+// useCommandsAvailable says the owner's WhatsApp # commands are set up on the server; useSources fills it in.
+export function useCommandsAvailable() {
+  return useQuery<boolean>({ queryKey: keys.commandsAvailable, queryFn: () => Promise.reject(new Error('filled by useSources')), enabled: false }).data
 }
 
 export function useCreateSource() {

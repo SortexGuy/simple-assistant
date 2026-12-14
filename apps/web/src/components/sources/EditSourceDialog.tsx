@@ -1,27 +1,30 @@
 import { useState } from 'react'
 import type { Source } from '@/api/client'
 import type { UpdateSourceRequest } from '@/api/types/api'
-import { useDefaultSync, useProviders, useUpdateSource } from '@/api/queries'
+import { useCommandsAvailable, useDefaultSync, useProviders, useUpdateSource } from '@/api/queries'
 import { BrandIcon } from '@/components/brand/Brand'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { Input, Textarea } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { Switch } from '@/components/ui/Switch'
 import { useToast } from '@/components/ui/toast-context'
 import { agentBrand } from '@/lib/agents'
 import { syncOptions } from '@/lib/intervals'
+import { canSend, SENDS } from '@/lib/sends'
 
 const agentValue = (s: Source) => (s.provider_id ? String(s.provider_id) : 'none')
 const syncValue = (s: Source) => (s.sync_minutes ? String(s.sync_minutes) : 'default')
 
 // changes turns the form into a patch with only the fields that differ from the saved source.
-function changes(source: Source, f: { name: string; agent: string; sync: string; instructions: string }): UpdateSourceRequest {
+function changes(source: Source, f: { name: string; agent: string; sync: string; instructions: string; commands: boolean }): UpdateSourceRequest {
   const body: UpdateSourceRequest = {}
   if (f.name.trim() !== source.name) body.name = f.name.trim()
   if (f.agent !== agentValue(source)) Object.assign(body, f.agent === 'none' ? { clear_provider: true, enabled: false } : { provider_id: Number(f.agent) })
   if (f.sync !== syncValue(source)) Object.assign(body, f.sync === 'default' ? { clear_sync_minutes: true } : { sync_minutes: Number(f.sync) })
   if (f.instructions.trim() !== source.instructions) body.instructions = f.instructions.trim()
+  if (f.commands !== source.commands) body.commands = f.commands
   return body
 }
 
@@ -29,12 +32,15 @@ export function EditSourceDialog({ source, onClose }: { source: Source; onClose:
   const update = useUpdateSource()
   const providers = useProviders()
   const defaultSync = useDefaultSync()
+  const commandsAvailable = useCommandsAvailable()
+  const showCommands = canSend(source.kind) && Boolean(commandsAvailable)
   const toast = useToast()
   const [form, setForm] = useState({
     name: source.name,
     agent: agentValue(source),
     sync: syncValue(source),
     instructions: source.instructions,
+    commands: source.commands,
   })
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }))
   const body = changes(source, form)
@@ -99,6 +105,17 @@ export function EditSourceDialog({ source, onClose }: { source: Source; onClose:
         >
           <Textarea id="src-instructions" maxLength={2000} rows={4} value={form.instructions} onChange={(e) => set('instructions', e.target.value)} />
         </Field>
+        {showCommands && (
+          <div className="flex items-start justify-between gap-4">
+            <span className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-ink">Answer my # commands</span>
+              <span className="text-[12.5px] leading-[17px] text-muted">
+                When you type #s, #ss, #a, #k or #p, Fidus answers in that chat with {SENDS[source.kind]}. Off keeps this source read-only.
+              </span>
+            </span>
+            <Switch label="Answer my # commands" checked={form.commands} onChange={(v) => set('commands', v)} />
+          </div>
+        )}
       </form>
     </Dialog>
   )

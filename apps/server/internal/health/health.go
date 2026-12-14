@@ -136,6 +136,11 @@ func (c *Checker) settings(ctx context.Context, r *report, srcs []sources.Source
 	} else if err := c.Ping(ctx, cfg.WhisperURL); err != nil {
 		r.add(AreaSettings, SeverityWarning, "ASSISTANT_WHISPER_URL", "The whisper service does not answer at "+cfg.WhisperURL+", so voice notes are not transcribed.", "Start it with docker compose up -d whisper and check that its model file exists.", "")
 	}
+	if cfg.ConverterURL != "" {
+		if err := c.Ping(ctx, cfg.ConverterURL); err != nil {
+			r.add(AreaSettings, SeverityWarning, "ASSISTANT_CONVERTER_URL", "The converter does not answer at "+cfg.ConverterURL+", so your WhatsApp # commands (stickers, sounds) fail.", "Start it with docker compose up -d converter.", "")
+		}
+	}
 	if cfg.Location == nil || cfg.Location.String() == "UTC" {
 		r.add(AreaSettings, SeverityWarning, "ASSISTANT_TIMEZONE", "Fidus uses UTC: summaries, reminders and \"today\" follow UTC, not your clock.", "Set ASSISTANT_TIMEZONE to your zone, for example America/Caracas.", "")
 	}

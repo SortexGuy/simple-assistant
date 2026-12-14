@@ -15,6 +15,7 @@ const off = (id: number, name: string, kind: Source['kind']): Source => ({
   provider_id: null,
   sync_minutes: null,
   instructions: '',
+  commands: kind === 'whatsapp',
   filter_mode: 'all',
   selected_chats: 0,
   status: 'disconnected',

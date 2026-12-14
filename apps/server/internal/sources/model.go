@@ -16,6 +16,10 @@ const (
 	KindDiscord   Kind = "discord"
 )
 
+// CanSend tells whether a kind of source may write anything at all: only WhatsApp, which answers the owner's own
+// "#" commands (internal/commands). Every other source is read-only. Keep apps/web/src/lib/sends.ts in step.
+func CanSend(k Kind) bool { return k == KindWhatsApp }
+
 type FilterMode string
 
 const (
@@ -51,13 +55,15 @@ type Chat struct {
 }
 
 type Source struct {
-	ID            int64      `json:"id"`
-	Name          string     `json:"name"`
-	Kind          Kind       `json:"kind"`
-	Enabled       bool       `json:"enabled"`
-	ProviderID    *int64     `json:"provider_id" tstype:"number | null"`
-	SyncMinutes   *int       `json:"sync_minutes" tstype:"number | null"`
-	Instructions  string     `json:"instructions"`
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	Kind         Kind   `json:"kind"`
+	Enabled      bool   `json:"enabled"`
+	ProviderID   *int64 `json:"provider_id" tstype:"number | null"`
+	SyncMinutes  *int   `json:"sync_minutes" tstype:"number | null"`
+	Instructions string `json:"instructions"`
+	// Commands says whether the source answers the owner's own "#" commands; only a kind that CanSend may.
+	Commands      bool       `json:"commands"`
 	FilterMode    FilterMode `json:"filter_mode"`
 	SelectedChats int        `json:"selected_chats"`
 	Status        Status     `json:"status"`

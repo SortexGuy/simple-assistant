@@ -105,3 +105,17 @@ func TestServeRunsTheOutputs(t *testing.T) {
 		t.Fatal("outputs service not built")
 	}
 }
+
+func TestWhatsAppCommandsNeedTheConverter(t *testing.T) {
+	for url, on := range map[string]bool{"": false, "http://converter:8080": true} {
+		setEnv(t)
+		t.Setenv("ASSISTANT_CONVERTER_URL", url)
+		var wa *whatsapp.Manager
+		app := fxtest.New(t, Serve(), fx.Populate(&wa))
+		app.RequireStart()
+		if wa.CommandsOn() != on {
+			t.Errorf("converter %q: commands on = %v", url, wa.CommandsOn())
+		}
+		app.RequireStop()
+	}
+}

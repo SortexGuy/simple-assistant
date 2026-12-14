@@ -25,6 +25,7 @@ type world struct {
 	clock     *testutil.Clock
 	reach     map[int64]providers.CheckResult
 	whisper   error
+	converter error
 }
 
 func setup(t *testing.T, cfg config.Config) *world {
@@ -53,7 +54,12 @@ func setup(t *testing.T, cfg config.Config) *world {
 			}
 			return providers.CheckResult{OK: true, Status: 200}, nil
 		},
-		Ping: func(context.Context, string) error { return w.whisper },
+		Ping: func(_ context.Context, url string) error {
+			if url == cfg.ConverterURL {
+				return w.converter
+			}
+			return w.whisper
+		},
 	}
 	return w
 }
@@ -133,6 +139,24 @@ func TestSettingsThatAreSetAreQuiet(t *testing.T) {
 	w.whisper = errors.New("connection refused")
 	if i := find(run(t, w), AreaSettings, "ASSISTANT_WHISPER_URL"); i == nil || i.Severity != SeverityWarning {
 		t.Fatal("an unreachable whisper service is reported")
+	}
+}
+
+func TestAnUnreachableConverterIsReportedOnlyWhenSet(t *testing.T) {
+	w := setup(t, ready)
+	w.converter = errors.New("connection refused")
+	if i := find(run(t, w), AreaSettings, "ASSISTANT_CONVERTER_URL"); i != nil {
+		t.Fatalf("commands are optional; off is not an issue: %+v", i)
+	}
+	cfg := ready
+	cfg.ConverterURL = "http://converter:8080"
+	w = setup(t, cfg)
+	if i := find(run(t, w), AreaSettings, "ASSISTANT_CONVERTER_URL"); i != nil {
+		t.Fatalf("a converter that answers is quiet: %+v", i)
+	}
+	w.converter = errors.New("connection refused")
+	if i := find(run(t, w), AreaSettings, "ASSISTANT_CONVERTER_URL"); i == nil || i.Severity != SeverityWarning {
+		t.Fatal("an unreachable converter is reported")
 	}
 }
 

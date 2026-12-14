@@ -15,6 +15,7 @@ var (
 	ErrUnknownChat     = errors.New("sources: unknown chat")
 	ErrAccountInUse    = errors.New("sources: account already connected to another source")
 	ErrBadInterval     = errors.New("sources: sync interval must be 1 to 1440 minutes")
+	ErrCannotSend      = errors.New("sources: only WhatsApp sources can answer commands")
 )
 
 type New struct {
@@ -26,6 +27,8 @@ type New struct {
 	SyncMinutes *int
 	// Instructions are the owner's own notes for this source's agent, such as a writing style or a priority.
 	Instructions string
+	// Commands turns the owner's "#" commands off (false) or on; nil means on for a kind that CanSend.
+	Commands *bool
 }
 
 type Patch struct {
@@ -37,6 +40,7 @@ type Patch struct {
 	// ClearSyncMinutes goes back to the server default.
 	ClearSyncMinutes bool
 	Instructions     *string
+	Commands         *bool
 }
 
 type Store struct {
@@ -48,7 +52,7 @@ func NewStore(db *sql.DB, now func() time.Time) *Store {
 	return &Store{db: db, now: now}
 }
 
-const columns = `id, name, kind, enabled, provider_id, sync_minutes, instructions, filter_mode, status, last_read_at, account, last_error,
+const columns = `id, name, kind, enabled, provider_id, sync_minutes, instructions, commands, filter_mode, status, last_read_at, account, last_error,
 	(SELECT COUNT(*) FROM source_chats c WHERE c.source_id = sources.id AND c.selected = 1), created_at, updated_at`
 
 type scanner interface{ Scan(...any) error }
@@ -57,7 +61,7 @@ func scan(row scanner) (Source, error) {
 	var s Source
 	var provider, lastRead, every sql.NullInt64
 	var created, updated int64
-	err := row.Scan(&s.ID, &s.Name, &s.Kind, &s.Enabled, &provider, &every, &s.Instructions, &s.FilterMode, &s.Status, &lastRead, &s.Account, &s.LastError, &s.SelectedChats, &created, &updated)
+	err := row.Scan(&s.ID, &s.Name, &s.Kind, &s.Enabled, &provider, &every, &s.Instructions, &s.Commands, &s.FilterMode, &s.Status, &lastRead, &s.Account, &s.LastError, &s.SelectedChats, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Source{}, ErrNotFound
 	}
@@ -125,11 +129,19 @@ func (s *Store) Create(ctx context.Context, n New) (Source, error) {
 	if !validInterval(n.SyncMinutes) {
 		return Source{}, ErrBadInterval
 	}
+	commands := CanSend(n.Kind)
+	if n.Commands != nil {
+		if *n.Commands && !commands {
+			return Source{}, ErrCannotSend
+		}
+		commands = *n.Commands
+	}
 	now := s.now().Unix()
 	var id int64
 	if err := s.db.QueryRowContext(ctx, `
-		INSERT INTO sources (name, kind, enabled, provider_id, sync_minutes, instructions, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		RETURNING id`, n.Name, n.Kind, n.Enabled, n.ProviderID, n.SyncMinutes, n.Instructions, now, now).Scan(&id); err != nil {
+		INSERT INTO sources (name, kind, enabled, provider_id, sync_minutes, instructions, commands, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		RETURNING id`, n.Name, n.Kind, n.Enabled, n.ProviderID, n.SyncMinutes, n.Instructions, commands, now, now).Scan(&id); err != nil {
 		return Source{}, err
 	}
 	return s.Get(ctx, id)
@@ -161,6 +173,12 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (Source, error) {
 	if p.Instructions != nil {
 		current.Instructions = *p.Instructions
 	}
+	if p.Commands != nil {
+		if *p.Commands && !CanSend(current.Kind) {
+			return Source{}, ErrCannotSend
+		}
+		current.Commands = *p.Commands
+	}
 	if err := s.check(ctx, current.Enabled, current.ProviderID); err != nil {
 		return Source{}, err
 	}
@@ -173,8 +191,8 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (Source, error) {
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE sources SET name = ?, enabled = ?, provider_id = ?, sync_minutes = ?, instructions = ?, updated_at = ? WHERE id = ?`,
-		current.Name, current.Enabled, current.ProviderID, current.SyncMinutes, current.Instructions, s.now().Unix(), id); err != nil {
+		UPDATE sources SET name = ?, enabled = ?, provider_id = ?, sync_minutes = ?, instructions = ?, commands = ?, updated_at = ? WHERE id = ?`,
+		current.Name, current.Enabled, current.ProviderID, current.SyncMinutes, current.Instructions, current.Commands, s.now().Unix(), id); err != nil {
 		return Source{}, err
 	}
 	// Nothing drains the buffer of a source that is off, so what live connections kept for it goes.
@@ -197,6 +215,20 @@ func (s *Store) Enabled(ctx context.Context, id int64) (bool, error) {
 		return false, ErrNotFound
 	}
 	return on, err
+}
+
+// AnswersCommands reports whether the owner left the source's "#" commands on; it is false for every kind that
+// can't send.
+func (s *Store) AnswersCommands(ctx context.Context, id int64) (bool, error) {
+	var on bool
+	err := s.db.QueryRowContext(ctx, `SELECT commands FROM sources WHERE id = ?`, id).Scan(&on)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	if err != nil {
+		return false, err
+	}
+	return on, nil
 }
 
 func validInterval(m *int) bool {

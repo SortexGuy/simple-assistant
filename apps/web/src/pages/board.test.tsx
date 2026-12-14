@@ -15,6 +15,7 @@ const gmail: Source = {
   provider_id: null,
   sync_minutes: null,
   instructions: '',
+  commands: false,
   filter_mode: 'all',
   selected_chats: 0,
   status: 'connected',

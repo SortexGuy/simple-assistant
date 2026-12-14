@@ -26,6 +26,9 @@ type Config struct {
 	TelegramAppHash string
 	// WhisperURL is a whisper.cpp server that transcribes voice notes; empty leaves them untranscribed.
 	WhisperURL string
+	// ConverterURL is the ffmpeg converter (`assistant convert`) for the owner's WhatsApp "#" commands;
+	// empty leaves them off, and WhatsApp stays read-only.
+	ConverterURL string
 }
 
 func (c Config) GoogleEnabled() bool {
@@ -71,6 +74,10 @@ func Load(getenv func(string) string) (Config, error) {
 	c.WhisperURL = strings.TrimRight(getenv("ASSISTANT_WHISPER_URL"), "/")
 	if c.WhisperURL != "" && !strings.HasPrefix(c.WhisperURL, "https://") && !strings.HasPrefix(c.WhisperURL, "http://") {
 		return Config{}, errors.New("ASSISTANT_WHISPER_URL must start with http:// or https://")
+	}
+	c.ConverterURL = strings.TrimRight(getenv("ASSISTANT_CONVERTER_URL"), "/")
+	if c.ConverterURL != "" && !strings.HasPrefix(c.ConverterURL, "https://") && !strings.HasPrefix(c.ConverterURL, "http://") {
+		return Config{}, errors.New("ASSISTANT_CONVERTER_URL must start with http:// or https://")
 	}
 	c.SyncInterval = 10 * time.Minute
 	if raw := getenv("ASSISTANT_SYNC_MINUTES"); raw != "" {

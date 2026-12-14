@@ -43,12 +43,36 @@ services:
       - TELEGRAM_APP_ID=${TELEGRAM_APP_ID:-}
       - TELEGRAM_APP_HASH=${TELEGRAM_APP_HASH:-}
       - ASSISTANT_WHISPER_URL=${ASSISTANT_WHISPER_URL:-http://whisper:8080}
+      # Optional: answers your own WhatsApp "#" commands (stickers, sounds) through the converter service.
+      - ASSISTANT_CONVERTER_URL=${ASSISTANT_CONVERTER_URL:-}
       - TZ=${ASSISTANT_TIMEZONE:-UTC}
     # SQLite needs a writable temp directory for large writes, and the root filesystem is read-only.
     tmpfs:
       - /tmp:size=64m,mode=1777
     volumes:
       - assistant-data:/data
+    networks: [default, convert]
+
+  # Converts media for the WhatsApp "#" commands with ffmpeg. It holds no secrets and sits only on an internal
+  # network, so it can reach nothing and only Fidus can reach it.
+  converter:
+    build:
+      context: .
+      target: converter
+    image: fidus-converter:local
+    container_name: converter
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    networks: [convert]
 
   # Transcribes voice notes for Fidus with whisper.cpp; reachable only on this compose network.
   whisper:
@@ -70,3 +94,7 @@ services:
 volumes:
   assistant-data:
   whisper-models:
+
+networks:
+  convert:
+    internal: true

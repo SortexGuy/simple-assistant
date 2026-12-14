@@ -1,5 +1,6 @@
 // Package whatsapp links WhatsApp accounts as an extra device and copies incoming messages to the inbox.
-// It never sends messages, read receipts or presence.
+// It never sends read receipts or presence, and sends messages only to answer the owner's own "#" commands
+// when they are turned on (commands.go).
 package whatsapp
 
 import (

@@ -20,6 +20,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 	_ "modernc.org/sqlite"
 
+	"github.com/Gabo-div/n8n-assistant/server/internal/commands"
 	"github.com/Gabo-div/n8n-assistant/server/internal/inbox"
 	"github.com/Gabo-div/n8n-assistant/server/internal/ingest"
 	"github.com/Gabo-div/n8n-assistant/server/internal/media"
@@ -63,6 +64,12 @@ type Manager struct {
 	syncs map[int64]*chatSync
 	// download fetches a message's media; tests swap it so nothing reaches WhatsApp.
 	download func(context.Context, *whatsmeow.Client, whatsmeow.DownloadableMessage) ([]byte, error)
+
+	// commands runs the owner's own "#" commands; nil keeps the package read-only (see WithCommands).
+	commands *commands.Runner
+	now      func() time.Time
+	ranMu    sync.Mutex
+	ran      map[types.MessageID]time.Time
 }
 
 func NewManager(path string, s *sources.Store, box *secretbox.Box, in *inbox.Store) (*Manager, error) {
@@ -351,6 +358,13 @@ func (m *Manager) handler(id int64, cli *whatsmeow.Client) whatsmeow.EventHandle
 		defer cancel()
 		switch evt := e.(type) {
 		case *events.Message:
+			if cmd, ok := m.command(ctx, id, evt); ok {
+				// A command is not a message for the agents; it runs on its own and never holds up the ack.
+				if m.firstRun(evt.Info.ID) {
+					go m.runCommand(id, cli, evt, cmd)
+				}
+				return true
+			}
 			msg, ok := toMessage(evt, m.chatName(ctx, cli, evt))
 			if !ok {
 				return true

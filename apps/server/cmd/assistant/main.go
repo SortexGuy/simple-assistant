@@ -22,9 +22,11 @@ import (
 	"github.com/Gabo-div/n8n-assistant/server/internal/tasks"
 )
 
-const usage = `usage: assistant [serve | owner | import-notion TASKS_DATA_SOURCE MEMORY_DATA_SOURCE]
+const usage = `usage: assistant [serve | owner | import-notion TASKS_DATA_SOURCE MEMORY_DATA_SOURCE | convert]
 
   serve          run the web app and API (default)
+  convert        run the ffmpeg converter for the WhatsApp # commands (needs ffmpeg; the converter image);
+                 listens on ASSISTANT_CONVERT_ADDR, by default :8080
   owner          create or replace the owner account and its authenticator secret
   import-notion  bring open tasks and kept memory facts over from the n8n workflow's Notion;
                  asks for the integration secret (or reads NOTION_TOKEN); safe to run again`
@@ -48,6 +50,11 @@ func main() {
 		}
 	case media.PDFCommand:
 		os.Exit(media.ServePDF(os.Stdin, os.Stdout))
+	case "convert":
+		if err := serveConvert(or(os.Getenv("ASSISTANT_CONVERT_ADDR"), ":8080")); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
 	case "owner":
 		if err := owner(); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)

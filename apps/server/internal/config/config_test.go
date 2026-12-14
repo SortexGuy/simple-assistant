@@ -136,3 +136,17 @@ func TestWhisperURL(t *testing.T) {
 		t.Fatal("a URL without a scheme is rejected")
 	}
 }
+
+func TestConverterURL(t *testing.T) {
+	c, _ := Load(env(map[string]string{"ASSISTANT_SECRET_KEY": validKey}))
+	if c.ConverterURL != "" {
+		t.Fatalf("WhatsApp commands are off by default: %q", c.ConverterURL)
+	}
+	c, err := Load(env(map[string]string{"ASSISTANT_SECRET_KEY": validKey, "ASSISTANT_CONVERTER_URL": "http://converter:8080/"}))
+	if err != nil || c.ConverterURL != "http://converter:8080" {
+		t.Fatalf("%q %v", c.ConverterURL, err)
+	}
+	if _, err := Load(env(map[string]string{"ASSISTANT_SECRET_KEY": validKey, "ASSISTANT_CONVERTER_URL": "converter:8080"})); err == nil {
+		t.Fatal("a URL without a scheme is rejected")
+	}
+}

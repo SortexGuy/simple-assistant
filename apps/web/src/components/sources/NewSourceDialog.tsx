@@ -1,7 +1,7 @@
-import { Check, Eye } from 'lucide-react'
+import { Check, Eye, Send } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Provider, Source } from '@/api/client'
-import { useConnectSource, useCreateSource, useDefaultSync } from '@/api/queries'
+import { useCommandsAvailable, useConnectSource, useCreateSource, useDefaultSync } from '@/api/queries'
 import { BrandIcon, BrandTile } from '@/components/brand/Brand'
 import { SOURCE_KINDS } from '@/components/tasks/sourceMeta'
 import { Button } from '@/components/ui/Button'
@@ -9,10 +9,12 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { Switch } from '@/components/ui/Switch'
 import { useToast } from '@/components/ui/toast-context'
 import { agentBrand } from '@/lib/agents'
 import { syncOptions } from '@/lib/intervals'
 import { redirect } from '@/lib/redirect'
+import { canSend, SENDS } from '@/lib/sends'
 import { ApiError } from '@/api/client'
 import { cn } from '@/lib/utils'
 
@@ -54,6 +56,10 @@ export function NewSourceDialog({ providers, onClose, onLink }: { providers: Pro
   const [provider, setProvider] = useState('none')
   const [every, setEvery] = useState('default')
   const defaultSync = useDefaultSync()
+  const [answer, setAnswer] = useState(true)
+  // Only a kind that can send, on a server where the commands are set up, ever writes anything.
+  const commandsAvailable = useCommandsAvailable()
+  const sends = canSend(kind) && Boolean(commandsAvailable)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -65,6 +71,7 @@ export function NewSourceDialog({ providers, onClose, onLink }: { providers: Pro
         name: name.trim(),
         ...(provider !== 'none' && { provider_id: Number(provider) }),
         ...(every !== 'default' && { sync_minutes: Number(every) }),
+        ...(sends && !answer && { commands: false }),
       },
       {
         onSuccess: (src) => {
@@ -200,12 +207,29 @@ export function NewSourceDialog({ providers, onClose, onLink }: { providers: Pro
             >
               <Select id="ns-every" label="Read every" value={every} onChange={setEvery} options={syncOptions(defaultSync)} />
             </Field>
-            <p className="flex gap-2.5 rounded-xl border border-hover bg-surface px-3.5 py-3 text-[13px] leading-[18px] text-ink-3">
-              <Eye aria-hidden className="mt-px size-4 shrink-0" />
-              <span>
-                Fidus asks for <b className="font-medium text-ink">read-only</b> access. It never sends, deletes or marks messages.
-              </span>
-            </p>
+            {sends ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-hover bg-surface px-3.5 py-3 text-[13px] leading-[18px] text-ink-3">
+                <p className="flex gap-2.5">
+                  <Send aria-hidden className="mt-px size-4 shrink-0" />
+                  <span>
+                    Fidus reads {SOURCE_KINDS[kind].label} and also sends: when <b className="font-medium text-ink">you</b> type a # command (#s, #ss, #a, #k,
+                    #p), it answers in that chat with {SENDS[kind]}. Nobody else's message and no agent can make it send. It never deletes, edits or marks
+                    messages.
+                  </span>
+                </p>
+                <label className="flex items-center justify-between gap-3 text-ink">
+                  <span>Answer my # commands</span>
+                  <Switch label="Answer my # commands" checked={answer} onChange={setAnswer} />
+                </label>
+              </div>
+            ) : (
+              <p className="flex gap-2.5 rounded-xl border border-hover bg-surface px-3.5 py-3 text-[13px] leading-[18px] text-ink-3">
+                <Eye aria-hidden className="mt-px size-4 shrink-0" />
+                <span>
+                  Fidus asks for <b className="font-medium text-ink">read-only</b> access. It never sends, deletes or marks messages.
+                </span>
+              </p>
+            )}
           </>
         )}
         {step === 3 && (

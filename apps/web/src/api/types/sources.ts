@@ -56,6 +56,10 @@ export interface Source {
   provider_id?: number | null
   sync_minutes?: number | null
   instructions: string
+  /**
+   * Commands says whether the source answers the owner's own "#" commands; only a kind that CanSend may.
+   */
+  commands: boolean
   filter_mode: FilterMode
   selected_chats: number /* int */
   status: Status

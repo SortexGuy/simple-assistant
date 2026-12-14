@@ -15,6 +15,7 @@ const source = (id: number, name: string, provider_id: number): Source => ({
   provider_id,
   sync_minutes: null,
   instructions: '',
+  commands: false,
   filter_mode: 'all',
   selected_chats: 0,
   status: 'connected',

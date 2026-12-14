@@ -63,31 +63,34 @@ type ChatSyncer interface {
 }
 
 type Deps struct {
-	Auth          *auth.Service
-	Limiter       *auth.Limiter
-	OAuthLimiter  *auth.Limiter
-	Tasks         *tasks.Store
-	Memory        *memory.Store
-	Modes         *modes.Store
-	Providers     *providers.Store
-	Sources       *sources.Store
-	Activity      *activity.Store
-	Checker       *providers.Checker
-	Location      *time.Location
-	DefaultSync   time.Duration
-	Box           *secretbox.Box
-	Google        GoogleAuth
-	WhatsApp      WhatsAppLink
-	Telegram      TelegramLink
-	Syncer        *syncer.Syncer
-	Outputs       *outputs.Service
-	Health        *health.Checker
-	Pictures      map[sources.Kind]ChatPictures
-	PictureCache  *pictures.Cache
-	ChatSync      map[sources.Kind]ChatSyncer
-	Connectors    map[sources.Kind]connect.Connector
-	Static        fs.FS
-	SecureCookies bool
+	Auth         *auth.Service
+	Limiter      *auth.Limiter
+	OAuthLimiter *auth.Limiter
+	Tasks        *tasks.Store
+	Memory       *memory.Store
+	Modes        *modes.Store
+	Providers    *providers.Store
+	Sources      *sources.Store
+	Activity     *activity.Store
+	Checker      *providers.Checker
+	Location     *time.Location
+	DefaultSync  time.Duration
+	// CommandsAvailable says the owner's WhatsApp "#" commands are set up (ASSISTANT_CONVERTER_URL), so the web
+	// can tell which sources may also send.
+	CommandsAvailable bool
+	Box               *secretbox.Box
+	Google            GoogleAuth
+	WhatsApp          WhatsAppLink
+	Telegram          TelegramLink
+	Syncer            *syncer.Syncer
+	Outputs           *outputs.Service
+	Health            *health.Checker
+	Pictures          map[sources.Kind]ChatPictures
+	PictureCache      *pictures.Cache
+	ChatSync          map[sources.Kind]ChatSyncer
+	Connectors        map[sources.Kind]connect.Connector
+	Static            fs.FS
+	SecureCookies     bool
 }
 
 func NewHandler(d Deps) http.Handler {

@@ -26,8 +26,10 @@ import (
 	"github.com/Gabo-div/n8n-assistant/server/internal/agents"
 	"github.com/Gabo-div/n8n-assistant/server/internal/api"
 	"github.com/Gabo-div/n8n-assistant/server/internal/auth"
+	"github.com/Gabo-div/n8n-assistant/server/internal/commands"
 	"github.com/Gabo-div/n8n-assistant/server/internal/compaction"
 	"github.com/Gabo-div/n8n-assistant/server/internal/config"
+	"github.com/Gabo-div/n8n-assistant/server/internal/convert"
 	"github.com/Gabo-div/n8n-assistant/server/internal/db"
 	"github.com/Gabo-div/n8n-assistant/server/internal/gmail"
 	"github.com/Gabo-div/n8n-assistant/server/internal/health"
@@ -163,31 +165,32 @@ func newHandler(d handlerDeps) http.Handler {
 		pics[sources.KindTelegram] = d.Telegram
 	}
 	return api.NewHandler(api.Deps{
-		Pictures:      pics,
-		ChatSync:      map[sources.Kind]api.ChatSyncer{sources.KindWhatsApp: d.WhatsApp},
-		Connectors:    d.Connectors,
-		PictureCache:  &pictures.Cache{Dir: filepath.Join(d.Config.DataDir, "pictures"), TTL: 7 * 24 * time.Hour, Now: time.Now},
-		Auth:          d.Auth,
-		Limiter:       d.Limiter,
-		OAuthLimiter:  d.OAuthLimiter,
-		Tasks:         d.Tasks,
-		Memory:        d.Memory,
-		Modes:         d.Modes,
-		Providers:     d.Providers,
-		Sources:       d.Sources,
-		Activity:      d.Activity,
-		Checker:       d.Checker,
-		Location:      d.Config.Location,
-		DefaultSync:   d.Config.SyncInterval,
-		Box:           d.Box,
-		Google:        googleAuth(d.OAuth),
-		WhatsApp:      d.WhatsApp,
-		Telegram:      telegramLink(d.Telegram),
-		Outputs:       d.Outputs,
-		Health:        d.Health,
-		Syncer:        d.Syncer,
-		Static:        web.Files(),
-		SecureCookies: d.Config.SecureCookies,
+		Pictures:          pics,
+		ChatSync:          map[sources.Kind]api.ChatSyncer{sources.KindWhatsApp: d.WhatsApp},
+		Connectors:        d.Connectors,
+		PictureCache:      &pictures.Cache{Dir: filepath.Join(d.Config.DataDir, "pictures"), TTL: 7 * 24 * time.Hour, Now: time.Now},
+		Auth:              d.Auth,
+		Limiter:           d.Limiter,
+		OAuthLimiter:      d.OAuthLimiter,
+		Tasks:             d.Tasks,
+		Memory:            d.Memory,
+		Modes:             d.Modes,
+		Providers:         d.Providers,
+		Sources:           d.Sources,
+		Activity:          d.Activity,
+		Checker:           d.Checker,
+		Location:          d.Config.Location,
+		DefaultSync:       d.Config.SyncInterval,
+		CommandsAvailable: d.Config.ConverterURL != "",
+		Box:               d.Box,
+		Google:            googleAuth(d.OAuth),
+		WhatsApp:          d.WhatsApp,
+		Telegram:          telegramLink(d.Telegram),
+		Outputs:           d.Outputs,
+		Health:            d.Health,
+		Syncer:            d.Syncer,
+		Static:            web.Files(),
+		SecureCookies:     d.Config.SecureCookies,
 	})
 }
 
@@ -273,10 +276,15 @@ func newPipeline(cfg config.Config, conn *sql.DB, s *sources.Store, t *tasks.Sto
 }
 
 // newWhatsApp runs only with the HTTP server so a one-off command never opens a second session for the same device.
-func newWhatsApp(lc fx.Lifecycle, cfg config.Config, s *sources.Store, box *secretbox.Box, in *inbox.Store) (*whatsapp.Manager, error) {
+// With ASSISTANT_CONVERTER_URL set it also answers the owner's own "#" commands (stickers, sounds).
+func newWhatsApp(lc fx.Lifecycle, cfg config.Config, s *sources.Store, box *secretbox.Box, in *inbox.Store, now func() time.Time) (*whatsapp.Manager, error) {
 	m, err := whatsapp.NewManager(filepath.Join(cfg.DataDir, "whatsapp.db"), s, box, in)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.ConverterURL != "" {
+		conv := convert.Client{URL: cfg.ConverterURL, HTTP: &http.Client{Timeout: 5 * time.Minute}}
+		m.WithCommands(commands.New(conv, filepath.Join(cfg.DataDir, "sounds"), now), now)
 	}
 	lc.Append(fx.Hook{
 		OnStart: func(context.Context) error {

@@ -15,6 +15,7 @@ const whatsapp: Source = {
   provider_id: 1,
   sync_minutes: null,
   instructions: '',
+  commands: true,
   filter_mode: 'all',
   selected_chats: 0,
   status: 'connected',
